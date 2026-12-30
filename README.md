@@ -33,10 +33,13 @@ Release date: 2026-11-03
 ### Example operation
 
 **Starting up, showing grid off border**
+
 ![sample 1](sample2.jpg)
 
 
 **In operation**
+
 ![sample 2](sample1.jpg)
+
 
 The plot at the bottom of the display is based on my 8kWh Invertor. This will need changing depending on your own Invertor.
