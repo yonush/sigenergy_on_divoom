@@ -35,6 +35,7 @@ Release date: 2026-11-03
 **Starting up, showing grid off border**
 ![sample 1](sample2.jpg)
 
+
 **In operation**
 ![sample 2](sample1.jpg)
 
