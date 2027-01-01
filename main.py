@@ -1,8 +1,5 @@
 """
 Reads select telemetry from a Sigen Invertor over modbus and displays it on a Divoom 64x64 display
-
-version 0.3
-
 """
 
 import time
@@ -216,6 +213,7 @@ def main():
     red = (255, 0, 68)
     white = (255, 255, 255)
     blue = (0, 64, 255)
+    teal = (0,128,128)
     cyan = (0, 204, 204)
     orange = (255, 165, 0)
     yellow = (255, 255, 0)
@@ -296,7 +294,7 @@ def main():
             elif data["TPCS"] > 50:  # getting hot
                 pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), yellow)
             else:
-                pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), blue)
+                pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), teal)
 
             pixoo.draw_text("GRD:", (Xofs1, Yofs1 + LH * 2), cyan)
             # red - importing power from the grid, green  - exporting power to the grid
@@ -334,7 +332,7 @@ def main():
                     f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), yellow
                 )
             else:
-                pixoo.draw_text(f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), blue)
+                pixoo.draw_text(f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), teal)
 
             # plot the PV - used as an activity monitor
             buffer.insert(0, int(round(data["PV"])))
