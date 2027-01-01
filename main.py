@@ -13,6 +13,7 @@ SIGEN_IP = (
     "192.168.1.231"  # Modbus IP address - modbus must be enabled within the Sigen app
 )
 DIVOOM_IP = None  # can be set if the IP address is known
+# DIVOOM_IP = "192.168.1.248"  # can be set if the IP address is known
 BRIGHTNESS = 70  # 70%, can be set to 100%
 REFRESH = 10  # 10second refresh period
 
@@ -86,29 +87,38 @@ def query_Inverter(client: ModbusTcpClient) -> dict[str, Any]:
         section 5, pg 7-14
     """
     # gateway or meter (connection status) 0: not connected 1: connected
-    grid_status = 30004  # u16
+    grid_status = 30_004  # u16
 
     # sigenergy_grid_active_power_watts Signed grid active power in watts; positive imports from grid, negative exports to grid
-    grid_active_power_watts = 30005  # s32
+    grid_active_power_watts = 30_005  # s32/1000
 
     # sigenergy_battery_state_of_charge_percent Battery state of charge percentage (not used)
-    battery_state_of_charge_percent = 30014  # u16
+    battery_state_of_charge_percent = 30_014  # u16/100
 
     # sigenergy_plant_power_watts Plant power in watts (not used)
-    plant_power_watts = 30031  # s32
+    plant_power_watts = 30_031  # s32/1000
 
     # sigenergy_pv_power_watts PV/solar generation power in watts
-    pv_power_watts = 30035  # s32
+    pv_power_watts = 30_035  # s32/1000
 
     # sigenergy_ess_power_watts Signed Sigenergy ESS power in watts; positive charges battery, negative discharges battery
-    ess_power_watts = 30037  # s32
+    ess_power_watts = 30_037  # s32/1000
 
     # sigenergy_house_load_power_watts House/load power in watts
-    house_load_power_watts = 30282  # s32
+    house_load_power_watts = 30_282  # s32/1000
+
+    # temerpature of the battery in degrees C
+    battery_temperature = 30_286  # s16/10
+
+    # hybrid invertor temperature degrees C
+    # Does nor use the plant address but the node address - currently 1
+    internal_temperature = 31_003  # s16/10
 
     sigen_plant_id = 247  # plant node address
+    hybrid_inverter_id = 1
 
     try:
+        # =========== plant device modbus calls ===========
         result = client.read_holding_registers(
             address=pv_power_watts, count=2, device_id=sigen_plant_id
         )
@@ -149,6 +159,17 @@ def query_Inverter(client: ModbusTcpClient) -> dict[str, Any]:
         )
         metrics["grid_status"] = _decode_registers(result.registers, True)
 
+        result = client.read_holding_registers(
+            address=battery_temperature, count=1, device_id=sigen_plant_id
+        )
+        metrics["battery_temperature"] = result.registers[0]
+
+        # =========== hybrid inverter modbus calls ===========
+        result = client.read_holding_registers(
+            address=internal_temperature, count=1, device_id=hybrid_inverter_id
+        )
+        metrics["internal_temperature"] = result.registers[0]
+
     except:
         print("Modbus communications error or timeout")
 
@@ -174,16 +195,18 @@ def process_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     data["BAT"] = max(metrics["battery_state_of_charge_percent"] / 10, 0)
     data["CHG"] = metrics["ess_power_watts"] / 1000
     data["grid"] = bool(metrics["grid_status"])
+
+    # battery cell and internal temperature
+    data["TBAT"] = max(metrics["battery_temperature"] / 10, 0)
+    data["TPCS"] = max(metrics["internal_temperature"] / 10, 0)
+    # print(data)
     return data
 
 
-def main(client: ModbusTcpClient):
-    """Main function
-
-    Args:
-        client (ModbusTcpClient): Modbus connection
-    """
+def main():
     print("[.] Booting..")
+
+    client = connect(SIGEN_IP)  # connect to the Sigen modbus
 
     # couple of predfined colours colors
     green = (99, 199, 77)
@@ -191,8 +214,23 @@ def main(client: ModbusTcpClient):
     white = (255, 255, 255)
     blue = (0, 64, 255)
     cyan = (0, 204, 204)
+    orange = (255, 165, 0)
+    yellow = (250, 60, 0)
 
-    print("[.] Starting in connected mode")
+    # postions of the text
+    Xofs1 = 6  # fist column - labels
+    Xofs2 = 23  # second column - metrics
+    Xofs3 = 49  # third column - temps
+
+    Yofs1 = 6  # first row
+    LH = 8  # line height
+
+    # line graph offsets
+    Xgraph = 59  # X on the right as graph moves left
+    Ygraph = 58
+    max_pixels = 56  # total number of pixels to draw for teh line graph
+
+    print("[.] Starting Pixoo in connected mode")
     # Draw a blank screen for now
     pixoo = Pixoo(DIVOOM_IP)
     pixoo.draw_image(
@@ -203,27 +241,28 @@ def main(client: ModbusTcpClient):
         BRIGHTNESS
     )  # Only used sometimes if the screen isn't bright enough
 
-    pixoo.draw_text("PV:", (8, 8), cyan)
-    pixoo.draw_text("99.0kW", (25, 8), white)
+    pixoo.draw_text("PV:", (Xofs1, Yofs1), cyan)
+    pixoo.draw_text("99.0kW", (Xofs2, Yofs1), white)
 
-    pixoo.draw_text("LD:", (8, 16), cyan)
-    pixoo.draw_text("99.0kW", (25, 16), white)
+    pixoo.draw_text("LD:", (Xofs1, Yofs1 + LH), cyan)
+    pixoo.draw_text("99.0kW", (Xofs2, Yofs1 + LH), white)
 
-    pixoo.draw_text("GRD:", (8, 25), cyan)
-    pixoo.draw_text("99.0kW", (25, 25), white)
+    pixoo.draw_text("GRD:", (Xofs1, Yofs1 + LH * 2), cyan)
+    pixoo.draw_text("99.0kW", (Xofs2, Yofs1 + LH * 2), white)
 
-    pixoo.draw_text("CHG:", (8, 33), cyan)
-    pixoo.draw_text("99.0kW", (25, 33), white)
+    pixoo.draw_text("CHG:", (Xofs1, Yofs1 + LH * 3), cyan)
+    pixoo.draw_text("99.0kW", (Xofs2, Yofs1 + LH * 3), white)
 
-    pixoo.draw_text("BAT:", (8, 41), cyan)
-    pixoo.draw_text("99.0%", (25, 41), white)
+    pixoo.draw_text("BAT:", (Xofs1, Yofs1 + LH * 4), cyan)
+    pixoo.draw_text("99.0%", (Xofs2, Yofs1 + LH * 4), white)
 
-    pixoo.draw_text("[Starting...]", (8, 49), green)
+    pixoo.draw_text("[Starting...]", (Xofs1, 49), green)
     pixoo.push()
 
     print("[.] Starting update loop")
     time.sleep(2)
     buffer = []
+
     while True:
         data = process_metrics(query_Inverter(client))
 
@@ -240,35 +279,65 @@ def main(client: ModbusTcpClient):
             else:
                 pixoo.draw_image("grid_off.png")
 
-            pixoo.draw_text("PV:", (8, 8), cyan)
-            pixoo.draw_text(f'{data["PV"]:0.2f}kW', (25, 8), white)
+            pixoo.draw_text("PV:", (Xofs1, Yofs1), cyan)
+            pixoo.draw_text(f'{data["PV"]:0.2f}kW', (Xofs2, Yofs1), white)
 
-            pixoo.draw_text("LD:", (8, 16), cyan)
-            pixoo.draw_text(f'{data["LD"]:0.2f}kW', (25, 16), white)
+            pixoo.draw_text("LD:", (Xofs1, Yofs1 + LH), cyan)
+            pixoo.draw_text(f'{data["LD"]:0.2f}kW', (Xofs2, Yofs1 + LH), white)
 
-            pixoo.draw_text("GRD:", (8, 25), cyan)
+            # internal operating temp -40 to 70deg c
+            if data["LD"] > 70:  # above operating temp
+                pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), red)
+            elif data["LD"] > 60:  # getting hot
+                pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), orange)
+            elif data["LD"] > 50:  # getting hot
+                pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), yellow)
+            else:
+                pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), blue)
 
+            pixoo.draw_text("GRD:", (Xofs1, Yofs1 + LH * 2), cyan)
             # red - importing power from the grid, green  - exporting power to the grid
             if data["GRD"] > 0:
-                pixoo.draw_text(f'{data["GRD"]:0.2f}kW', (25, 25), red)
+                pixoo.draw_text(f'{data["GRD"]:0.2f}kW', (Xofs2, Yofs1 + LH * 2), red)
             else:
-                pixoo.draw_text(f'{abs(data["GRD"]):0.2f}kW', (25, 25), green)
+                pixoo.draw_text(
+                    f'{abs(data["GRD"]):0.2f}kW', (Xofs2, Yofs1 + LH * 2), green
+                )
 
             # red - battery discharging, green  - battery charging
-            pixoo.draw_text("CHG:", (8, 33), cyan)
+            pixoo.draw_text("CHG:", (Xofs1, Yofs1 + LH * 3), cyan)
             if data["CHG"] < 0:
-                pixoo.draw_text(f'{abs(data["CHG"]):0.2f}kW', (25, 33), red)
+                pixoo.draw_text(
+                    f'{abs(data["CHG"]):0.2f}kW', (Xofs2, Yofs1 + LH * 3), red
+                )
             else:
-                pixoo.draw_text(f'{data["CHG"]:0.2f}kW', (25, 33), green)
+                pixoo.draw_text(f'{data["CHG"]:0.2f}kW', (Xofs2, Yofs1 + LH * 3), green)
 
-            pixoo.draw_text("BAT:", (8, 41), cyan)
-            pixoo.draw_text(f'{data["BAT"]:0.1f}%', (25, 41), white)
+            pixoo.draw_text("BAT:", (Xofs1, Yofs1 + LH * 4), cyan)
+            pixoo.draw_text(
+                f'{data["BAT"]:0.2f}%',
+                (Xofs2, Yofs1 + LH * 4),
+                white,
+            )
+            # bayttery operating temp -25 to 55deg c
+            if data["LD"] > 55:  # above operating temp
+                pixoo.draw_text(f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), red)
+            elif data["LD"] > 50:  # getting hot
+                pixoo.draw_text(
+                    f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), orange
+                )
+            elif data["LD"] > 40:  # getting warm
+                pixoo.draw_text(
+                    f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), yellow
+                )
+            else:
+                pixoo.draw_text(f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), blue)
 
             # plot the PV - used as an activity monitor
             buffer.insert(0, int(round(data["PV"])))
-            buffer = buffer[:48]
+            buffer = buffer[:max_pixels]
             for index, kwh in enumerate(buffer):
-                pixoo.draw_pixel((55 - index, 56 - kwh), green)
+                pixoo.draw_pixel((Xgraph - index, Ygraph - kwh), green)
 
             # Push to the display
             pixoo.push()
@@ -280,4 +349,4 @@ def main(client: ModbusTcpClient):
 
 
 if __name__ == "__main__":
-    main(connect(SIGEN_IP))
+    main()
