@@ -1,5 +1,8 @@
 """
 Reads select telemetry from a Sigen Invertor over modbus and displays it on a Divoom 64x64 display
+
+version 0.3
+
 """
 
 import time
@@ -215,7 +218,7 @@ def main():
     blue = (0, 64, 255)
     cyan = (0, 204, 204)
     orange = (255, 165, 0)
-    yellow = (250, 60, 0)
+    yellow = (255, 255, 0)
 
     # postions of the text
     Xofs1 = 6  # fist column - labels
@@ -286,11 +289,11 @@ def main():
             pixoo.draw_text(f'{data["LD"]:0.2f}kW', (Xofs2, Yofs1 + LH), white)
 
             # internal operating temp -40 to 70deg c
-            if data["LD"] > 70:  # above operating temp
+            if data["TPCS"] > 70:  # above operating temp
                 pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), red)
-            elif data["LD"] > 60:  # getting hot
+            elif data["TPCS"] > 60:  # getting hot
                 pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), orange)
-            elif data["LD"] > 50:  # getting hot
+            elif data["TPCS"] > 50:  # getting hot
                 pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), yellow)
             else:
                 pixoo.draw_text(f'{data["TPCS"]:0.0f}C', (Xofs3, Yofs1 + LH), blue)
@@ -320,13 +323,13 @@ def main():
                 white,
             )
             # bayttery operating temp -25 to 55deg c
-            if data["LD"] > 55:  # above operating temp
+            if data["TBAT"] > 55:  # above operating temp
                 pixoo.draw_text(f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), red)
-            elif data["LD"] > 50:  # getting hot
+            elif data["TBAT"] > 50:  # getting hot
                 pixoo.draw_text(
                     f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), orange
                 )
-            elif data["LD"] > 40:  # getting warm
+            elif data["TBAT"] > 40:  # getting warm
                 pixoo.draw_text(
                     f'{data["TBAT"]:0.0f}C', (Xofs3, Yofs1 + LH * 4), yellow
                 )
