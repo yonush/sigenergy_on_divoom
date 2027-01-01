@@ -49,4 +49,8 @@ Release date: 2026-11-03
 
 ![sample 2](sample3.jpg)
 
+**Operation showing inverter getting warm under load**
+
+![sample 2](sample4.jpg)
+
 The plot at the bottom of the display is based on my 8kWh Invertor. This will need changing depending on your own Invertor.
